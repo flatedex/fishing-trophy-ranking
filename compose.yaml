@@ -1,0 +1,88 @@
+name: fishing-trophy-ranking
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-trophycast}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-trophycast_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-trophycast}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  migrate:
+    build:
+      context: ./be
+      target: runtime
+    entrypoint: ["/app/migrate"]
+    environment: &backend-env
+      SERVER_PORT: "8080"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: ${POSTGRES_USER:-trophycast}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-trophycast_dev}
+      DB_NAME: ${POSTGRES_DB:-trophycast}
+      JWT_SECRET: ${JWT_SECRET:-local-dev-only-change-me}
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      DEEPSEEK_API_URL: ${DEEPSEEK_API_URL:-https://api.deepseek.com/v1/chat/completions}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  be:
+    build:
+      context: ./be
+      target: dev
+    environment: *backend-env
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "${BE_PORT:-8080}:8080"
+    volumes:
+      - ./be:/src
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  fe:
+    build:
+      context: .
+      dockerfile: fe/Dockerfile
+      target: dev
+    environment:
+      VITE_API_PROXY_TARGET: http://be:8080
+    depends_on:
+      be:
+        condition: service_healthy
+    ports:
+      - "${FE_PORT:-5173}:5173"
+    volumes:
+      - ./fe:/app/fe
+      - fe_node_modules:/app/fe/node_modules
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:5173/ >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+volumes:
+  postgres_data:
+  fe_node_modules:

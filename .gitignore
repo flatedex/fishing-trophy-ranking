@@ -1,0 +1,13 @@
+.env
+node_modules/
+fe/node_modules/
+fe/dist/
+fe/coverage/
+be/bin/
+be/tmp/
+*.log
+*.out
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

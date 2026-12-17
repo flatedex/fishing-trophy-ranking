@@ -1,0 +1,11 @@
+.git
+.env
+.idea
+.vscode
+node_modules
+fe/node_modules
+fe/dist
+fe/coverage
+be
+docs
+*.log

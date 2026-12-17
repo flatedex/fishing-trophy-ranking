@@ -1,0 +1,258 @@
+openapi: 3.0.3
+info:
+  title: TrophyCast API
+  version: 0.0.1
+  description: HTTP contract used by the TrophyCast frontend.
+servers:
+  - url: /
+paths:
+  /healthz:
+    get:
+      summary: Backend liveness check
+      responses:
+        '200':
+          description: Backend process is running
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, example: ok }
+  /api/auth/register:
+    post:
+      summary: Register an angler
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nickname, email, password]
+              properties:
+                nickname: { type: string, maxLength: 255, example: RiverTester }
+                email: { type: string, format: email, maxLength: 255 }
+                password: { type: string, minLength: 6, maxLength: 72, format: password }
+      responses:
+        '201':
+          description: Created user; password hash is never returned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400':
+          description: Invalid JSON or validation failed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Email or nickname is already in use
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/auth/login:
+    post:
+      summary: Log in and obtain a JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: JWT valid for 24 hours and the public user profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+        '400':
+          description: Invalid JSON or validation failed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401':
+          description: Invalid email or password
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/auth/me:
+    get:
+      summary: Return the authenticated user
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401':
+          description: Missing, expired or invalid bearer token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/catches:
+    post:
+      summary: Upload a catch photo and let the configured AI classify it
+      description: |
+        Photo bytes are sniffed as JPEG, PNG or WEBP. Maximum photo size is 20 MB.
+        In the local development profile AI_PROVIDER=mock returns fixed classification data.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo, location]
+              properties:
+                photo: { type: string, format: binary }
+                location: { type: string, example: Lake Baikal }
+      responses:
+        '201':
+          description: Catch created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Catch' }
+        '400':
+          description: Missing photo or location
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401':
+          description: Missing, expired or invalid bearer token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '413':
+          description: Photo exceeds 20 MB
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '415':
+          description: Unsupported photo content
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '502':
+          description: AI classification failed or returned invalid measurements
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    get:
+      summary: List the authenticated user's catches, newest first
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Empty array or only the authenticated user's catches
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Catch' }
+        '401':
+          description: Missing, expired or invalid bearer token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/catches/{id}/photo:
+    get:
+      summary: Return a catch photo to its owner
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Original JPEG, PNG or WEBP bytes
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        '400':
+          description: Invalid UUID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401':
+          description: Missing, expired or invalid bearer token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: Catch belongs to another user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: Catch not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/leaderboard:
+    get:
+      summary: Public all-time leaderboard aggregated from persisted users and catches
+      description: |
+        Registered users are included even before their first catch. Ordering is by
+        total weight descending with a deterministic tie-breaker. A fresh database
+        returns an empty array; no demo rows are seeded.
+      responses:
+        '200':
+          description: All registered anglers, with catches aggregated by SUM and COUNT
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LeaderboardEntry' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    User:
+      type: object
+      required: [id, nickname, email, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        nickname: { type: string }
+        email: { type: string, format: email }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    LoginResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token: { type: string }
+        user: { $ref: '#/components/schemas/User' }
+    Catch:
+      type: object
+      required: [id, user_id, species, weight_kg, length_cm, location, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        species: { type: string }
+        weight_kg: { type: number, example: 3.5 }
+        length_cm: { type: integer, nullable: true }
+        location: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    LeaderboardEntry:
+      type: object
+      required: [rank, user_id, nickname, total_weight, catch_count]
+      properties:
+        rank: { type: integer }
+        user_id: { type: string, format: uuid }
+        nickname: { type: string }
+        total_weight: { type: number }
+        catch_count: { type: integer }
