@@ -23,7 +23,7 @@ import (
 	db "github.com/flatedex/fishing-trophy-ranking/be/internal/database"
 	"github.com/flatedex/fishing-trophy-ranking/be/internal/models"
 	"github.com/flatedex/fishing-trophy-ranking/be/internal/server"
-	"github.com/flatedex/fishing-trophy-ranking/be/internal/services/ai"
+	"github.com/flatedex/fishing-trophy-ranking/be/internal/services/aiagent"
 )
 
 const testJWTSecret = "integration-test-secret"
@@ -91,27 +91,27 @@ func newTestEnvironment(t *testing.T) *testEnvironment {
 	gin.SetMode(gin.TestMode)
 	cfg := &config.Config{JWTSecret: testJWTSecret, AIProvider: "mock"}
 	return &testEnvironment{
-		router: server.NewRouter(cfg, appDB, testAI{}),
+		router: server.NewRouter(cfg, appDB, testAgent{}),
 		db:     appDB,
 		admin:  admin,
 		schema: schema,
 	}
 }
 
-type testAI struct{}
+type testAgent struct{}
 
-func (testAI) RecognizeFish(_ context.Context, _ []byte, filename string) (*ai.RecognitionResult, error) {
+func (testAgent) AnalyzeCatch(_ context.Context, _ []byte, filename string) (*aiagent.CatchAnalysis, error) {
 	switch filename {
 	case "heavy.png":
-		return &ai.RecognitionResult{Species: "Northern Pike", WeightKg: 8.5, LengthCm: 112}, nil
+		return &aiagent.CatchAnalysis{Species: "Northern Pike", WeightKg: 8.5, LengthCm: 112}, nil
 	case "light.png":
-		return &ai.RecognitionResult{Species: "Yellow Perch", WeightKg: 1.25, LengthCm: 24}, nil
+		return &aiagent.CatchAnalysis{Species: "Yellow Perch", WeightKg: 1.25, LengthCm: 24}, nil
 	case "invalid.png":
-		return &ai.RecognitionResult{Species: "", WeightKg: 0, LengthCm: 0}, nil
+		return &aiagent.CatchAnalysis{Species: "", WeightKg: 0, LengthCm: 0}, nil
 	case "error.png":
-		return nil, errors.New("classifier is unavailable")
+		return nil, errors.New("AI agent is unavailable")
 	default:
-		return &ai.RecognitionResult{Species: "Mock Bass", WeightKg: 3.5, LengthCm: 45}, nil
+		return &aiagent.CatchAnalysis{Species: "Mock Bass", WeightKg: 3.5, LengthCm: 45}, nil
 	}
 }
 

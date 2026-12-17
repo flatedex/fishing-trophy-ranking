@@ -12,7 +12,7 @@ import (
 
 	"github.com/flatedex/fishing-trophy-ranking/be/internal/models"
 	"github.com/flatedex/fishing-trophy-ranking/be/internal/repository"
-	"github.com/flatedex/fishing-trophy-ranking/be/internal/services/ai"
+	"github.com/flatedex/fishing-trophy-ranking/be/internal/services/aiagent"
 )
 
 const (
@@ -30,11 +30,11 @@ var allowedPhotoTypes = map[string]struct{}{
 
 type CatchHandler struct {
 	catchRepo *repository.CatchRepository
-	aiService ai.AIService
+	aiAgent   aiagent.Agent
 }
 
-func NewCatchHandler(catchRepo *repository.CatchRepository, aiService ai.AIService) *CatchHandler {
-	return &CatchHandler{catchRepo: catchRepo, aiService: aiService}
+func NewCatchHandler(catchRepo *repository.CatchRepository, aiAgent aiagent.Agent) *CatchHandler {
+	return &CatchHandler{catchRepo: catchRepo, aiAgent: aiAgent}
 }
 
 func (h *CatchHandler) UploadCatch(c *gin.Context) {
@@ -83,27 +83,27 @@ func (h *CatchHandler) UploadCatch(c *gin.Context) {
 		return
 	}
 
-	aiResult, err := h.aiService.RecognizeFish(c.Request.Context(), photoBytes, header.Filename)
+	analysis, err := h.aiAgent.AnalyzeCatch(c.Request.Context(), photoBytes, header.Filename)
 	if err != nil {
-		log.Printf("fish recognition failed: %v", err)
-		c.JSON(http.StatusBadGateway, gin.H{"error": "fish recognition failed"})
+		log.Printf("AI agent analysis failed: %v", err)
+		c.JSON(http.StatusBadGateway, gin.H{"error": "catch analysis failed"})
 		return
 	}
-	if aiResult == nil || strings.TrimSpace(aiResult.Species) == "" || aiResult.WeightKg <= 0 || aiResult.LengthCm <= 0 {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "fish recognition returned invalid result"})
+	if analysis == nil || strings.TrimSpace(analysis.Species) == "" || analysis.WeightKg <= 0 || analysis.LengthCm <= 0 {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "AI agent returned an invalid catch analysis"})
 		return
 	}
-	aiResult.Species = strings.TrimSpace(aiResult.Species)
+	analysis.Species = strings.TrimSpace(analysis.Species)
 
 	catch := &models.Catch{
 		ID:         uuid.New(),
 		UserID:     userID,
-		Species:    aiResult.Species,
-		WeightKg:   aiResult.WeightKg,
-		LengthCm:   &aiResult.LengthCm,
+		Species:    analysis.Species,
+		WeightKg:   analysis.WeightKg,
+		LengthCm:   &analysis.LengthCm,
 		Location:   location,
 		PhotoData:  photoBytes,
-		AIResponse: aiResult,
+		AIResponse: analysis,
 	}
 
 	if err := h.catchRepo.Create(c.Request.Context(), catch); err != nil {

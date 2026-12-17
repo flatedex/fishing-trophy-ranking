@@ -10,16 +10,16 @@ import (
 	"github.com/flatedex/fishing-trophy-ranking/be/internal/handlers"
 	"github.com/flatedex/fishing-trophy-ranking/be/internal/middleware"
 	"github.com/flatedex/fishing-trophy-ranking/be/internal/repository"
-	"github.com/flatedex/fishing-trophy-ranking/be/internal/services/ai"
+	"github.com/flatedex/fishing-trophy-ranking/be/internal/services/aiagent"
 )
 
 // NewRouter wires HTTP handlers to the repositories and services.
-func NewRouter(cfg *config.Config, db *sql.DB, aiService ai.AIService) *gin.Engine {
+func NewRouter(cfg *config.Config, db *sql.DB, aiAgent aiagent.Agent) *gin.Engine {
 	userRepo := repository.NewUserRepository(db)
 	catchRepo := repository.NewCatchRepository(db)
 
 	authHandler := handlers.NewAuthHandler(userRepo, cfg)
-	catchHandler := handlers.NewCatchHandler(catchRepo, aiService)
+	catchHandler := handlers.NewCatchHandler(catchRepo, aiAgent)
 	leaderboardHandler := handlers.NewLeaderboardHandler(catchRepo)
 
 	r := gin.New()

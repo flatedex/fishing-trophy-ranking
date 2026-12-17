@@ -98,7 +98,8 @@ paths:
       summary: Upload a catch photo and let the configured AI classify it
       description: |
         Photo bytes are sniffed as JPEG, PNG or WEBP. Maximum photo size is 20 MB.
-        In the local development profile AI_PROVIDER=mock returns fixed classification data.
+        In the local development profile AI_PROVIDER=mock uses the built-in MockAgent,
+        which returns fixed analysis data without inspecting the photo.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true

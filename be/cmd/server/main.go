@@ -13,7 +13,7 @@ import (
 	"github.com/flatedex/fishing-trophy-ranking/be/internal/config"
 	db "github.com/flatedex/fishing-trophy-ranking/be/internal/database"
 	"github.com/flatedex/fishing-trophy-ranking/be/internal/server"
-	"github.com/flatedex/fishing-trophy-ranking/be/internal/services/ai"
+	"github.com/flatedex/fishing-trophy-ranking/be/internal/services/aiagent"
 )
 
 func main() {
@@ -25,14 +25,22 @@ func main() {
 	}
 	defer database.Close()
 
-	var aiService ai.AIService = &ai.MockAIService{}
-	if cfg.AIProvider == "deepseek" {
-		aiService = ai.NewDeepSeekService(cfg.DeepSeekAPIURL, cfg.DeepSeekAPIKey)
+	var aiAgent aiagent.Agent = &aiagent.MockAgent{}
+	switch cfg.AIProvider {
+	case "mock":
+		// Local deterministic stub; no external requests are made.
+	case "http":
+		if cfg.AIAgentURL == "" || cfg.AIAgentModel == "" {
+			log.Fatal("AI_AGENT_URL and AI_AGENT_MODEL are required when AI_PROVIDER=http")
+		}
+		aiAgent = aiagent.NewHTTPAgent(cfg.AIAgentURL, cfg.AIAgentAPIKey, cfg.AIAgentModel)
+	default:
+		log.Fatalf("Unsupported AI_PROVIDER %q: use mock or http", cfg.AIProvider)
 	}
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.ServerPort,
-		Handler:           server.NewRouter(cfg, database, aiService),
+		Handler:           server.NewRouter(cfg, database, aiAgent),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

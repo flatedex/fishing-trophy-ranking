@@ -33,8 +33,9 @@ services:
       DB_NAME: ${POSTGRES_DB:-trophycast}
       JWT_SECRET: ${JWT_SECRET:-local-dev-only-change-me}
       AI_PROVIDER: ${AI_PROVIDER:-mock}
-      DEEPSEEK_API_URL: ${DEEPSEEK_API_URL:-https://api.deepseek.com/v1/chat/completions}
-      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      AI_AGENT_URL: ${AI_AGENT_URL:-}
+      AI_AGENT_API_KEY: ${AI_AGENT_API_KEY:-}
+      AI_AGENT_MODEL: ${AI_AGENT_MODEL:-}
     depends_on:
       db:
         condition: service_healthy
