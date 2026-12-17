@@ -155,8 +155,6 @@ export default function App() {
     <div className={`min-h-screen ${v.rootBg} font-['DM_Sans'] transition-colors duration-500`}>
       <Header
         v={v}
-        variant={variant}
-        onVariantChange={setVariant}
         page={page}
         onPageChange={setPage}
         isLoggedIn={session !== null}
@@ -211,7 +209,7 @@ export default function App() {
           ))}
       </main>
 
-      <Footer v={v} />
+      <Footer v={v} variant={variant} onVariantChange={setVariant} />
 
       {showAuth && (
         <AuthModal

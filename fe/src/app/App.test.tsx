@@ -104,6 +104,32 @@ describe("TrophyCast integration", () => {
     expect(document.body.textContent).not.toContain("Season 2024");
   });
 
+  it("keeps the theme selector in the footer and applies theme changes", async () => {
+    const actor = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("heading", { name: "NO ANGLERS ON THE BOARD YET" });
+
+    const header = screen.getByRole("banner");
+    const footer = screen.getByRole("contentinfo");
+    expect(within(header).queryByRole("group", { name: "Color theme" })).not.toBeInTheDocument();
+    const selector = within(footer).getByRole("group", { name: "Color theme" });
+    const neon = within(selector).getByRole("button", { name: "NEON" });
+    const carbon = within(selector).getByRole("button", { name: "CARBON" });
+    expect(neon).toHaveAttribute("aria-pressed", "true");
+    expect(carbon).toHaveAttribute("aria-pressed", "false");
+
+    await actor.click(carbon);
+    expect(within(footer).getByRole("button", { name: "CARBON" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(footer).getByRole("button", { name: "NEON" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(within(header).queryByRole("group", { name: "Color theme" })).not.toBeInTheDocument();
+  });
+
   it("shows a leaderboard error and recovers on retry", async () => {
     const actor = userEvent.setup();
     mockedGetLeaderboard

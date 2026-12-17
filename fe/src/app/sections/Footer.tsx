@@ -1,7 +1,16 @@
 import { Fish } from "lucide-react";
-import type { VariantConfig } from "../theme";
+import { VariantSelector } from "../components/VariantSelector";
+import type { Variant, VariantConfig } from "../theme";
 
-export function Footer({ v }: { v: VariantConfig }) {
+export function Footer({
+  v,
+  variant,
+  onVariantChange,
+}: {
+  v: VariantConfig;
+  variant: Variant;
+  onVariantChange: (variant: Variant) => void;
+}) {
   return (
     <footer className={`border-t ${v.divider} mt-16`}>
       <div className="max-w-5xl mx-auto px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -17,6 +26,7 @@ export function Footer({ v }: { v: VariantConfig }) {
             TROPHY<span style={{ color: v.accentHex }}>CAST</span>
           </span>
         </div>
+        <VariantSelector active={variant} onChange={onVariantChange} />
         <div className={`${v.monoFont} text-xs text-white/35 uppercase tracking-widest text-center`}>
           © {new Date().getFullYear()} TrophyCast · Standings from the live API
         </div>
